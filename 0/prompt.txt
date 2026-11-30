@@ -1,0 +1,1 @@
+in the spec document, R-03 requires loading valid UTF-8 exports, but there isn't a requirement to define the default behavior for malformed JSON, missing message, a wrong message type, or unknown export metadata. Please address this oversight in the requirements.
