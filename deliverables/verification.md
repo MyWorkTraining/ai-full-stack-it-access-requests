@@ -57,7 +57,7 @@ Dependency setup: `uv lock` initially failed in the network-restricted sandbox, 
 | Independent factual-error detection | test_r70_contract, test_accuracy_routing_diagnostics | WrongSystem, fabricated evidence, nonliteral purpose and wrong owner are reported against independent source expectations. |
 | Packaging, examples and mock labels | test_readme_command_smoke, test_package_manifest_contract, test_r102_contract | README commands work in isolated paths; dependency artifacts exist; 20 current outputs state mock origin and match source facts. |
 
-Repair observations: final-step tests detected stale prompt attribution, cross-document configuration reuse, serialized resume progress and concurrent publisher reversion; these are covered by the named regression tests. The final targeted run passed all 10 step-11 tests and the complete suite passed all 114 tests (see the retained logs). The generated mock intake had 20 current records, zero extraction errors and zero pending records. The accuracy command observed 231/231 exact scalar comparisons across the 21 source-derived expected cases, with no automatic evidence/routing findings; this is a mock pipeline observation, not live model accuracy.
+Step 11 tests detected stale prompt attribution, cross-document configuration reuse, serialized resume progress and concurrent publisher reversion. After those repairs, all 10 Step 11 tests and all 114 tests in the suite at that step passed. The generated mock intake had 20 current records, zero extraction errors and zero pending records. The accuracy check found 231 of 231 exact scalar matches across the 21 source-derived cases, with no automatic evidence or routing findings. See the [deliverables replay](#deliverables-replay) for current results.
 
 ## Operating assumptions and limits
 
@@ -188,6 +188,29 @@ The fresh run produced 20 current records with zero failures and zero unfinished
 The virtual desktop retest used the same Xfce Terminal, Orca and pager versions described above. Orca announced “Progress: Reading 3 JSON exports.” Searching the piped queue brought up IT-010's failed state, owner, next action and retry guidance. The workspace contained no plain-text queue copy. The replay confirmed all three states before terminating the worker, then waited for ordinary claim expiry with a 30-second request timeout. Resume retained IT-002's committed result and attempt ID. IT-010's retry completed successfully and the accuracy run again reported 231 of 231 comparisons.
 
 The browser retest generated the pages with the committed renderer and the fresh accuracy report. Firefox activated the README's verification link from the keyboard and reached 200% zoom on all three test pages. Orca announced headings and the accuracy and verification tables' column headers. A separate HTML check verified local links and heading fragments across the five rendered pages.
+
+## Export input validation retest
+
+All three targeted R-03 tests and all 117 automated tests passed on Python 3.12.3. The tests used saved mock responses with `API_KEY` unset.
+
+```sh
+env -u API_KEY .venv/bin/python -m unittest discover -s tests -k test_r03 -v
+env -u API_KEY .venv/bin/python -m unittest discover -s tests -q
+```
+
+| Requirement | Automated check | Observed result |
+|---|---|---|
+| R-03a | `test_r03a_contract` | In both JSON and text modes, intake reported each rejected filename for truncated JSON, excessive nesting, a missing top-level `message`, and null, boolean, numeric, array and object message values. The valid sibling was the only export sent to the provider and routed to the System Owner. The command returned exit status `2` in both modes. |
+| R-03b | `test_r03b_contract` | Both revisions of IT-001 were accepted. Adding an unknown metadata field that claimed `admin` changed the source SHA-256 while preserving the model input, extracted facts including `read` permission, and System Owner routing. |
+
+## Deliverables replay
+
+On November 30, 2026, a fresh replay used Python 3.12.3, the saved mock replies and the temporary-workspace commands above. All 117 automated tests passed.
+
+- The intake replay produced 20 records with zero errors and zero pending. The parsed extraction and queue snapshots matched the published snapshots, including record linkage, routing and producing settings. Each extraction passed schema and literal quote validation, and each recorded SHA-256 matched the original export bytes.
+- `accuracy.md` and `accuracy.json` matched byte for byte, with 231 of 231 scalar matches across the 20 supplied exports and the authored paraphrase.
+- `request-evidence.json` matched a fresh intercepted adapter request for IT-001 using `gpt-4.1-mini`, an inert credential and the saved reply. The comparison covered the model, prompt, input, schema, settings, redacted authorization header and response-handling evidence.
+- The targeted and full-suite totals in the red/green table match the retained step logs. Those logs document the original build steps.
 
 ## External final checks
 
