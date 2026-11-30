@@ -132,6 +132,7 @@ def main(argv=None):
                   else json.dumps({'generation': str(generation)}))
             return 0
         runner = make_runner(args, store)
+        had_input_errors = False
         if args.command == 'run':
             source = Path(args.input)
             paths = [source] if source.is_file() else sorted(source.glob('*.json'))
@@ -148,16 +149,16 @@ def main(argv=None):
             for path in paths:
                 try:
                     documents.append(load(path))
-                except (OSError, ValueError) as exc:
-                    if not text_output:
-                        raise
+                except (OSError, ValueError, RecursionError) as exc:
+                    had_input_errors = True
                     if isinstance(exc, OSError):
                         print(f'Error: Could not read JSON export: {printable(path.name)}.', file=sys.stderr)
                         print('Next action: Check that the export is readable, then rerun intake.', file=sys.stderr)
                     else:
                         print(f'Error: Invalid JSON message export: {printable(path.name)}.', file=sys.stderr)
                         print('Next action: Provide UTF-8 JSON with a message string, then rerun intake.', file=sys.stderr)
-                    return 2
+            if not documents:
+                return 2
             runner.run(documents, force=args.refresh)
         elif args.command == 'resume':
             if text_output:
@@ -185,6 +186,8 @@ def main(argv=None):
                 print(queue_text([row for row in rows if row.get('status') == 'error']))
         else:
             print(json.dumps({'documents': len(rows), 'errors': errors, 'pending': pending}))
+        if had_input_errors:
+            return 2
         return 1 if errors else 0
     except (OSError, ValueError) as exc:
         # Do not print untrusted provider bodies, extracted values or credentials.

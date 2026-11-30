@@ -1034,12 +1034,14 @@ class Step09ExportInputs(Contract):
         from contextlib import redirect_stderr, redirect_stdout
         from io import StringIO
         from intake import __main__ as cli
+        from intake.store import Store
 
         batch = self.db.parent / 'exports'
         batch.mkdir()
         invalid = {
             '01-truncated.json': '{"message":',
             '02-missing.json': json.dumps({'metadata': {'message': 'nested only'}}),
+            '04-deeply-nested.json': '{"message":' + '[' * 10_000,
         }
         for kind, value in [('null', None), ('boolean', False), ('number', 1),
                             ('array', ['text']), ('object', {'text': 'hello'})]:
@@ -1049,20 +1051,25 @@ class Step09ExportInputs(Contract):
         valid = batch / 'IT-001.json'
         valid.write_bytes((ROOT / 'materials/requests' / valid.name).read_bytes())
 
-        provider = self.providers().MockProvider(MOCKS)
-        errors = StringIO()
-        with mock.patch.object(cli, 'MockProvider', return_value=provider), \
-                redirect_stderr(errors), redirect_stdout(StringIO()):
-            cli.main(['run', '--db', str(self.db), '--input', str(batch)])
+        for output_format in ('json', 'text'):
+            with self.subTest(output_format=output_format):
+                db = self.db.parent / f'{output_format}.sqlite'
+                provider = self.providers().MockProvider(MOCKS)
+                errors = StringIO()
+                with mock.patch.object(cli, 'MockProvider', return_value=provider), \
+                        redirect_stderr(errors), redirect_stdout(StringIO()):
+                    status = cli.main(['run', '--db', str(db), '--input', str(batch),
+                                       '--format', output_format])
 
-        for name in invalid:
-            with self.subTest(rejected=name):
-                self.assertIn(name, errors.getvalue())
-        self.assertEqual(provider.calls, [valid.name])
-        rows = self.store.current()
-        self.assertEqual([row['document_id'] for row in rows], [valid.name])
-        for key in ('status', 'owner', 'next_action'):
-            self.assertEqual(rows[0][key], self.expected()[key])
+                self.assertEqual(status, 2)
+                for name in invalid:
+                    with self.subTest(rejected=name):
+                        self.assertIn(name, errors.getvalue())
+                self.assertEqual(provider.calls, [valid.name])
+                rows = Store(db).current()
+                self.assertEqual([row['document_id'] for row in rows], [valid.name])
+                for key in ('status', 'owner', 'next_action'):
+                    self.assertEqual(rows[0][key], self.expected()[key])
 
     def test_r03b_contract(self):
         import hashlib
