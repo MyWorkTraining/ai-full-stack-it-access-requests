@@ -1,10 +1,16 @@
 {
-  "enabled": true,
-  "telemetry": false,
   "checkpoints": {
     "primary": {
       "type": "git-refs"
     }
   },
-  "redaction": {"pii": {"enabled": true, "email": true, "phone": true}}
+  "enabled": true,
+  "redaction": {
+    "pii": {
+      "enabled": true,
+      "email": true,
+      "phone": true
+    }
+  },
+  "telemetry": false
 }
