@@ -1,0 +1,5 @@
+update verification.md with results from the new test cases
+
+---
+
+review the files in docs, then verify all documetns in the deliverables folder are accurate and up-to-date
