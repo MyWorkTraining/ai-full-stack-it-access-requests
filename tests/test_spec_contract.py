@@ -1016,3 +1016,84 @@ class Step12(Contract):
                 if worker.poll() is None:
                     worker.terminate()
                 worker.communicate(timeout=5)
+
+
+class Step09ExportInputs(Contract):
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        from intake.store import Store
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.db = Path(directory.name) / 'intake.sqlite'
+        self.store = Store(self.db)
+
+    def test_r03a_contract(self):
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+        from intake import __main__ as cli
+
+        batch = self.db.parent / 'exports'
+        batch.mkdir()
+        invalid = {
+            '01-truncated.json': '{"message":',
+            '02-missing.json': json.dumps({'metadata': {'message': 'nested only'}}),
+        }
+        for kind, value in [('null', None), ('boolean', False), ('number', 1),
+                            ('array', ['text']), ('object', {'text': 'hello'})]:
+            invalid[f'03-{kind}.json'] = json.dumps({'message': value})
+        for name, raw in invalid.items():
+            (batch / name).write_text(raw, encoding='utf-8')
+        valid = batch / 'IT-001.json'
+        valid.write_bytes((ROOT / 'materials/requests' / valid.name).read_bytes())
+
+        provider = self.providers().MockProvider(MOCKS)
+        errors = StringIO()
+        with mock.patch.object(cli, 'MockProvider', return_value=provider), \
+                redirect_stderr(errors), redirect_stdout(StringIO()):
+            cli.main(['run', '--db', str(self.db), '--input', str(batch)])
+
+        for name in invalid:
+            with self.subTest(rejected=name):
+                self.assertIn(name, errors.getvalue())
+        self.assertEqual(provider.calls, [valid.name])
+        rows = self.store.current()
+        self.assertEqual([row['document_id'] for row in rows], [valid.name])
+        for key in ('status', 'owner', 'next_action'):
+            self.assertEqual(rows[0][key], self.expected()[key])
+
+    def test_r03b_contract(self):
+        import hashlib
+        import json
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from intake import __main__ as cli
+
+        path = self.db.parent / 'IT-001.json'
+        export = json.loads((ROOT / 'materials/requests' / path.name).read_bytes())
+        transport = self.providers().MockTransport(MOCKS, [path.name, path.name])
+        provider = cli.ResponsesProvider('fixture-model', transport=transport,
+                                         credential=lambda: 'test-credential')
+        rows = []
+        with mock.patch.object(cli, 'ResponsesProvider', return_value=provider):
+            for metadata in ({}, {'permission_hint': 'admin'}):
+                path.write_text(json.dumps({**export, **metadata}), encoding='utf-8')
+                with redirect_stdout(StringIO()):
+                    result = cli.main(['run', '--db', str(self.db), '--input', str(path),
+                                       '--provider', 'openai', '--model', 'fixture-model'])
+                self.assertEqual(result, 0)
+                row, = self.store.current()
+                self.assertEqual(row['source_sha256'], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(row['extraction']['permission'], 'read')
+                for key in ('status', 'owner', 'next_action'):
+                    self.assertEqual(row[key], self.expected()[key])
+                rows.append(row)
+
+        first, second = [request['body'] for request in transport.requests]
+        self.assertEqual(json.loads(first['input'][0]['content'])['message'], export['message'])
+        self.assertEqual(first['input'], second['input'])
+        self.assertEqual(first['instructions'], second['instructions'])
+        self.assertEqual(rows[0]['extraction'], rows[1]['extraction'])
+        self.assertNotEqual(rows[0]['source_sha256'], rows[1]['source_sha256'])
