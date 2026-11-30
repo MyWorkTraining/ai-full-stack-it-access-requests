@@ -1,0 +1,5 @@
+ok, those changes look acceptable for now. Make the changes recommended by the review so that the test cases pass
+
+---
+
+ok, lets address the JSON nesting errors per export concern.
